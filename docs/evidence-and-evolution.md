@@ -8,7 +8,7 @@ Owns recorded verification, acceptance reviews, changes, limitations and version
 - [C02 — v0.1 acceptance review](#c02-v01-review), [v0.1 execution](#c02-v01-evidence) and [v0.2 evidence](#c02-v02-evidence)
 - [C03–C04 — Architecture and design](architecture-and-decisions.md#c03b)
 - [C05 — Verification](#c05-verification) and [handoff](#acceptance-and-c05-handoff)
-- [C06 — Self-review and presentation notes](c06.md)
+- [C06 — Self-review and presentation notes](c06.md), [historical step-0 handoff](../c06/Study-Room-Reservation-C06-Handoff.zip) (stored in `c06/`)
 - [C07/C08 (CP1) — Six-slide status report](#cp1-status-report)
 - [C08 — Controlled change](#c08-evidence)
 - [C09 — Integration and release record](#c09-release-record)

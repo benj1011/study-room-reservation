@@ -23,7 +23,7 @@ The project maintains core documentation across C01, C02, C03a, C03b and C05:
 | C02 | [Specification v0.1](docs/intent-and-change.md#c02-v01), [approval v0.2](docs/intent-and-change.md#c02-v02), [verification](docs/evidence-and-evolution.md#c02-v02-evidence) |
 | C03–C04 | [Architecture and design](docs/architecture-and-decisions.md#c03b), [v0.3 design](docs/architecture-and-decisions.md#v03-queue-design) |
 | C05 | [Detailed design](docs/architecture-and-decisions.md#c05-detailed-design), [verification](docs/evidence-and-evolution.md#c05-verification) |
-| C06 | [Self-review](docs/c06.md); presentation completion and teacher confirmation reported by the team (see SUBMISSION.md) |
+| C06 | [Self-review](docs/c06.md), [historical C06 handoff](c06/Study-Room-Reservation-C06-Handoff.zip) (stored in `c06/`); presentation completion and teacher confirmation reported by the team (see SUBMISSION.md) |
 | C07/C08 (CP1) | [Historical six-slide status report and provenance](docs/evidence-and-evolution.md#cp1-status-report), [PowerPoint](docs/presentations/C07_presentation.pptx); completion and teacher confirmation reported by the team; see SUBMISSION.md |
 | C08 Controlled Change | [Change card](docs/intent-and-change.md#c08-controlled-change-card), [verification record](docs/evidence-and-evolution.md#c08-evidence) |
 | C09 | [Integration and release record](docs/evidence-and-evolution.md#c09-release-record) |
