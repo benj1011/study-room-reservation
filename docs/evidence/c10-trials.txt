@@ -1,0 +1,16 @@
+Started UTC: "2026-12-01 07:29:35.742741+00:00"
+Expected before execution: {"success": "201 DRAFT then 200 CONFIRMED, persisted in a fresh DB session", "conflict": "409 for overlapping losing request, no state change", "fault": "invalid DB endpoint causes 500; no writes; restored endpoint permits reads", "restart": "confirmed ID survives a real API process restart; new operation succeeds"}
+Success HTTP / DB: [200, [[1, "CONFIRMED"], [2, "CANCELLED"]]]
+Conflict HTTP / DB: [[409, {"detail": "Only DRAFT reservations can be confirmed"}], [[1, "CONFIRMED"], [2, "CANCELLED"]]]
+Invalid DB configuration HTTP / DB: [[500, {"detail": "Database operation failed"}], [[1, "CONFIRMED"], [2, "CANCELLED"]]]
+Recovery/restart HTTP / DB: [201, [[1, "CONFIRMED"], [2, "CANCELLED"], [3, "DRAFT"]]]
+Relevant server events:
+INFO:     Application startup complete.
+INFO:     Application shutdown complete.
+INFO:     Application startup complete.
+ERROR:    database_failure time=2026-12-01T07:29:36.902214+00:00 component=get_db method=POST error=OperationalError outcome=request_failed
+INFO:     127.0.0.1:60251 - "POST /reservations HTTP/1.1" 500 Internal Server Error
+INFO:     Application shutdown complete.
+INFO:     Application startup complete.
+INFO:     Application shutdown complete.
+C10: all four trials passed

@@ -1,0 +1,50 @@
+Command: /usr/local/bin/node --test tests/test_queue_ui.cjs
+Runtime: Node v21.0.0
+Exit code: 0
+Scope: post-session CTA styling and asset version change; mocked DOM regression, not participant validation.
+
+TAP version 13
+# Subtest: declining queue consent does not send a second create
+ok 1 - declining queue consent does not send a second create
+  ---
+  duration_ms: 9.8035
+  ...
+# Subtest: accepting sends explicit consent and leaves the warning visible
+ok 2 - accepting sends explicit consent and leaves the warning visible
+  ---
+  duration_ms: 0.846916
+  ...
+# Subtest: a booking confirmed during the dialog rejects the retry
+ok 3 - a booking confirmed during the dialog rejects the retry
+  ---
+  duration_ms: 1.238292
+  ...
+# Subtest: already confirmed room does not offer a queue
+ok 4 - already confirmed room does not offer a queue
+  ---
+  duration_ms: 0.553375
+  ...
+# Subtest: successful first request displays pending confirmation
+ok 5 - successful first request displays pending confirmation
+  ---
+  duration_ms: 0.911584
+  ...
+# Subtest: cancellation and waiting messages are rendered in My Reservations
+ok 6 - cancellation and waiting messages are rendered in My Reservations
+  ---
+  duration_ms: 33.80775
+  ...
+# Subtest: admin cannot click Confirm for a waiting request
+ok 7 - admin cannot click Confirm for a waiting request
+  ---
+  duration_ms: 1.49375
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 147.302125

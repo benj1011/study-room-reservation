@@ -2,14 +2,34 @@
 
 ## Documentation
 
+- [Final submission index](SUBMISSION.md): product status, selected functionality, C01–C12 evidence and engineering conclusion.
+
 The project maintains core documentation across C01, C02, C03a, C03b and C05:
 
 - [Intent and change](docs/intent-and-change.md): requirements, rules, scenarios and baseline changes.
 - [Architecture and decisions](docs/architecture-and-decisions.md): architecture, ADRs and design.
 - [Evidence and evolution](docs/evidence-and-evolution.md): verification, reviews and milestone history.
-- [C08 Controlled Change guide](docs/C08_FINAL.html): Czech/English assignment guide, worked examples and reusable templates.
 - [C08 project change card](docs/intent-and-change.md#c08-controlled-change-card) and [C08 verification record](docs/evidence-and-evolution.md#c08-evidence): candidate approval-timeout change, decision, test cases and execution limits.
 - [C09 release record](docs/evidence-and-evolution.md#c09-release-record): no-change baseline evidence for the deferred approval-timeout request and the repeatable project check.
+
+- [C10 operations and recovery](docs/evidence-and-evolution.md#c10-operations): executed trials, diagnostic logging and regression evidence.
+- [C11 validation plan](docs/evidence-and-evolution.md#c11-validation-plan): four Web UI methods, participant cards and repeat-session forms.
+
+### Assignment index
+
+| Assignment | Main artifacts / status |
+|---|---|
+| C01 | [Project frame](docs/intent-and-change.md#c01-intent), [spike evidence](docs/evidence-and-evolution.md#milestone-evidence) |
+| C02 | [Specification v0.1](docs/intent-and-change.md#c02-v01), [approval v0.2](docs/intent-and-change.md#c02-v02), [verification](docs/evidence-and-evolution.md#c02-v02-evidence) |
+| C03–C04 | [Architecture and design](docs/architecture-and-decisions.md#c03b), [v0.3 design](docs/architecture-and-decisions.md#v03-queue-design) |
+| C05 | [Detailed design](docs/architecture-and-decisions.md#c05-detailed-design), [verification](docs/evidence-and-evolution.md#c05-verification) |
+| C06 | [Self-review](docs/c06.md); presentation completion and teacher confirmation reported by the team (see SUBMISSION.md) |
+| C07/C08 (CP1) | [Historical six-slide status report and provenance](docs/evidence-and-evolution.md#cp1-status-report), [PowerPoint](docs/presentations/C07_presentation.pptx); completion and teacher confirmation reported by the team; see SUBMISSION.md |
+| C08 Controlled Change | [Change card](docs/intent-and-change.md#c08-controlled-change-card), [verification record](docs/evidence-and-evolution.md#c08-evidence) |
+| C09 | [Integration and release record](docs/evidence-and-evolution.md#c09-release-record) |
+| C10 | [Operational trials and recovery](docs/evidence-and-evolution.md#c10-operations) |
+| C11 | [All four validation plans](docs/evidence-and-evolution.md#c11-validation-plan) |
+| C12 | [Validation execution record](docs/evidence-and-evolution.md#c12-validation-execution): reported Web UI session, cancellation API readback and confirmation/availability screenshots; evidence-correlation limits documented |
 
 Historical sections are retained and labelled; raw test output and hash manifests remain in `docs/evidence/`.
 
@@ -130,6 +150,12 @@ node --test tests/test_queue_ui.cjs
 ```
 
 The JavaScript tests need a working Node.js 18+ installation and no npm packages.
+
+On this macOS setup, Homebrew Node 18 currently fails to start because its ICU
+library is missing. The existing `/usr/local/bin/node` works; run
+`/usr/local/bin/node --test tests/test_queue_ui.cjs`. To use that executable
+with the ordinary `node` command in the current terminal, run
+`export PATH="/usr/local/bin:$PATH"` and `rehash`, then check `node --version`.
 
 <a id="current-baseline-v02--approval-workflow"></a>
 

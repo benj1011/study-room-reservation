@@ -4,15 +4,18 @@ Owns recorded verification, acceptance reviews, changes, limitations and version
 
 ## Contents
 
-- [v0.3 queue change verification](#v03-queue-verification)
-
-- [C06 self-review and presentation notes](c06.md)
-- [C05 verification](#c05-verification)
-- [Acceptance confirmation and C05 handoff](#acceptance-and-c05-handoff)
-- [milestone-evidence: C01 Engineering Spike](#milestone-evidence)
-- [c02-v01-review: Baseline v0.1 — acceptance gate and consistency review](#c02-v01-review)
-- [c02-v01-evidence: Baseline v0.1 — C02 execution evidence](#c02-v01-evidence)
-- [c02-v02-evidence: Baseline v0.2 — evidence](#c02-v02-evidence)
+- [C01 — Engineering spike](#milestone-evidence)
+- [C02 — v0.1 acceptance review](#c02-v01-review), [v0.1 execution](#c02-v01-evidence) and [v0.2 evidence](#c02-v02-evidence)
+- [C03–C04 — Architecture and design](architecture-and-decisions.md#c03b)
+- [C05 — Verification](#c05-verification) and [handoff](#acceptance-and-c05-handoff)
+- [C06 — Self-review and presentation notes](c06.md)
+- [C07/C08 (CP1) — Six-slide status report](#cp1-status-report)
+- [C08 — Controlled change](#c08-evidence)
+- [C09 — Integration and release record](#c09-release-record)
+- [C10 — Operations and recovery](#c10-operations)
+- [C11 — Four validation plans](#c11-validation-plan)
+- [C12 — Validation execution record](#c12-validation-execution) (reported session and cancellation API readback recorded)
+- [v0.3 queue verification](#v03-queue-verification)
 
 <a id="milestone-evidence"></a>
 
@@ -856,6 +859,16 @@ Deployment requires stopping the existing API, applying `python -m src.migrate_v
 to its configured database, then restarting backend 5000 and frontend 5001.
 No commit, tag, push or production migration is claimed for this working-tree change.
 
+<a id="cp1-status-report"></a>
+
+## C07/C08 (CP1) — Historical six-slide project status report
+
+[Original six-slide presentation](presentations/C07_presentation.pptx), supplied by the team and preserved byte-for-byte. Source filename: `SWI_C08_Project_Status_NEW_CLEAN_final.pptx`. The deck identifies 29 October 2026, baseline v0.3 / `cfd599a`, and contains executive status, scope/evidence, schedule/resources, risks, action plan and management conclusion.
+
+Indexed here under the final-submission category **C07/C08 (CP1), Part C: Six-slide Status Report**. Its C08 title does not make it the later Controlled Change deliverable. Slides 4–5 include historical risk and treatment information; this attachment alone does not establish completion of a separate Part A technical review or all Part B risk requirements. Proposed owners and dates are retained as historical statements, not newly accepted commitments. In particular, cleanup-test ownership differs across slides 3–5; reconcile this in the final engineering conclusion rather than silently rewriting the historical deck. Reported tests refer to the deck's baseline, not a new execution.
+
+The status presentation is not C12 participant evidence.
+
 <a id="c08-evidence"></a>
 
 ## C08 — Approval-timeout baseline and verification record
@@ -1004,3 +1017,222 @@ therefore environment-related, not a product-pass verdict.
 - **Decision:** `NO_CHANGE / CONDITIONAL` while the C08 decision remains `DEFER`. The current
   product state remains the existing 24-hour-or-start approval expiry rule until a named owner
   signs the new requirement, defines the treatment of existing rows, and accepts the review.
+
+<a id="c10-operations"></a>
+
+## C10 — Operations, recovery and useful logs
+
+Executed on 1 December 2026. Source baseline: [99911d133c05ddaaea8ff6b9e2e71bd18ef3fc5b](https://github.com/benj1011/study-room-reservation/commit/99911d133c05ddaaea8ff6b9e2e71bd18ef3fc5b), plus the uncommitted C10 diagnostic change in `src/main.py` and trial runner. This is not a claim that the baseline commit alone contains the tested change. The accompanying SHA-256 manifest identifies the executed source files.
+
+Environment: Python 3.13, PostgreSQL 17, disposable UTF-8 database `c10_trials` on a separate local cluster at port 55439. No application database was modified. Initial sandbox startup was blocked by shared-memory restrictions; the isolated cluster was subsequently started with execution permission. The initial SQL_ASCII database was incompatible with the driver; trials were executed on a fresh UTF-8 database. API requests used real Uvicorn processes and HTTP, with independent SQLAlchemy sessions for state readback.
+
+Expected outcomes were printed before execution by `scripts/run_c10_trials.py`. Full compact transcript: [C10 trials](evidence/c10-trials.txt).
+
+| Situation | Expected and actual outcome | Independent verification | Logs and interpretation |
+|---|---|---|---|
+| Successful confirmation | Expected 201 DRAFT, then 200 CONFIRMED. Actual matched; reservation 1 became CONFIRMED. PASS. | Fresh DB session read `(1, CONFIRMED)`; overlapping queued draft 2 became CANCELLED as required by v0.3. | HTTP response plus DB readback suffice; no extra success event was added. |
+| Overlap rejection | Expected losing overlapping request cannot confirm, 409 and no mutation. Actual: confirming reservation 2 returned 409, `Only DRAFT reservations can be confirmed`. PASS for current FIFO contract. | Before/after rows identical: 1 CONFIRMED, 2 CANCELLED. | Ordinary business rejection, not a technical error; response/access log is enough without an audit requirement. The winner automatically cancels overlapping drafts, so this is not a direct exercise of the later confirmed-overlap guard. |
+| Technical fault and recovery | Expected invalid DB endpoint causes HTTP 500 without a write; restoring configuration recovers access. Actual matched. PASS. | Fresh session against the healthy DB confirmed both rows unchanged before restarting with valid configuration. | `OperationalError` event identifies UTC time, `get_db`, POST, and failed outcome. Used the assignment's invalid-test-configuration alternative, not a shared DB outage. |
+| API restart | Expected confirmed reservation survives a stopped/restarted API and another write works. Actual reservation 1 remained CONFIRMED; a nonoverlapping create returned 201, new reservation 3 DRAFT. PASS. | GET detail plus fresh DB session after restart. | Uvicorn startup/shutdown completion events confirm lifecycle; database reads establish durability. This covers graceful API restart, not OS crash or database disaster recovery. |
+
+Relevant diagnostic excerpt:
+
+```text
+ERROR: database_failure time=2026-12-01T07:29:36.902214+00:00 component=get_db method=POST error=OperationalError outcome=request_failed
+INFO: Application shutdown complete.
+INFO: Application startup complete.
+```
+
+The original DB dependency rolled back and re-raised failures without a purpose-built timestamped diagnostic. Added one minimal SQLAlchemy-error event and a generic HTTP 500 response. It excludes SQL, parameters, URLs, credentials and personal data. `IntegrityError` already handled in `save` remains a domain conflict. The log says the request failed; it does **not** establish whether an ambiguous commit happened. Inspect authoritative state before retrying any uncertain write. The controlled connection failure occurred before a transaction could write.
+
+Reproduce with a **fresh disposable UTF-8 PostgreSQL database**: configure `DATABASE_URL`, then run `python scripts/run_c10_trials.py`. The runner creates tables and synthetic records, starts/stops only its own API processes, and retains the data for inspection. Dispose of the dedicated database after inspection. Never aim it at shared or production data.
+
+Regression: [Python output](evidence/c10-pytest.txt): **89 passed, 2 dependency deprecation warnings**. The initial JavaScript invocation was blocked by the Homebrew Node 18 runtime's missing `libicui18n.74.dylib`. Resolved by selecting the existing working `/usr/local/bin/node` v21.0.0: **7 tests passed, 0 failed** with `/usr/local/bin/node --test tests/test_queue_ui.cjs`; see [JavaScript output](evidence/c10-ui-tests.txt). These are simulated DOM tests, not real-browser user validation. No frontend code changed.
+
+Conclusion: log technical failures and lifecycle transitions; avoid duplicate noise for routine success and expected conflicts. Logs established when and where the request failed and that API processes stopped/started. Separate DB readback established persistence, unchanged state on rejection/failure, and recovery.
+
+<a id="c11-validation-plan"></a>
+
+## C11 — Product validation plan (English)
+
+**Current C11 plan, updated 1 December 2026 after the reported C12 session.** This is the single maintained plan, aligned with the role, interface and Web UI workflow used. The update does not establish that these instructions or criteria existed before the session. Actual observations remain in [C12](#c12-validation-execution); unexecuted alternatives remain NOT RUN.
+
+### Shared context — private team protocol
+
+| Item | Plan |
+|---|---|
+| Team / repository | Study Room Reservation Team: Pham Tien Dat, Hussain Syed Izaz, Wahab Muhammad; [repository](https://github.com/benj1011/study-room-reservation) |
+| Intended role and purpose | A person with basic everyday web skills arranging a study room for a three-person team meeting. No IT, API or Swagger knowledge is required |
+| User interface | Web UI at `http://127.0.0.1:5001/index.html`, Create reservation and My Reservations. Participant uses normal labels, helper text and dialogs. API/SQL are private team verification tools. Facilitator uses Admin for confirmation |
+| Product contract | Create saves DRAFT; queue acceptance does not allocate a room. Admin Confirm allocates an eligible request; FIFO prevents a later overlapping request jumping an earlier active request. Confirming a winner cancels overlapping drafts. User cancellation retains the record; only cancellation of a confirmed booking releases an allocation |
+| Version | C12 reports branch main at `99911d133c05ddaaea8ff6b9e2e71bd18ef3fc5b` plus uncommitted changes. Before any repeat session, record actual HEAD and working-tree identity, including whether the more prominent navigation action is present |
+| Startup | Activate `.venv`; install `requirements.txt`; configure a disposable UTF-8 PostgreSQL database. For a fresh database run `python -m src.init_db` and `python -m src.seed_demo`. Run `python -m uvicorn src.main:app --host 127.0.0.1 --port 5000` and, in another terminal, `python3 -m http.server 5001 --bind 127.0.0.1 --directory src/frontend` |
+| Session data | Session reference: 2 December 2026, 09:00–11:00 Europe/Prague, 3 people, purpose Team meeting, ordinary room A101 (capacity 6). For future trials select a future date and freeze it before execution. The original C12 #9 actually stores 09:00–10:00; do not overwrite that historical difference |
+| Preparation and reset | Use a separate disposable DB for each repeat method. Preserve `study_room_c12` and #9 as historical evidence. Seed times are UTC, so inspect actual local intervals instead of assuming they match the card. Resolve real user/room/booking IDs privately. No reset during a task |
+| Queue setup | For a queue trial prepare one earlier DRAFT overlapping A101's target interval, with no confirmed overlap; record its ID. Observe the participant's own choice to join or decline. After acceptance, facilitator can cancel the earlier synthetic request, record that intervention, then confirm the participant request once eligible. Do not silently confirm a waiting request or claim that this exact setup was used in the original session |
+| Independent cancellation setup | For A2 and C2, prepare a separate confirmed A101 booking at 14:00–15:00 local on the selected date, under the demo user's identity and with no other overlapping allocations. Supply its reference to the participant. It must not depend on A1 succeeding |
+| Independent oracle | Read `GET /reservations/{id}` and availability before/after each relevant action. Record ID, room, interval, people, purpose, state and cancellation reason. Optional read-only SQL verifies the same ID. Keep screenshots and API snapshots correlated; a final CANCELLED response alone cannot prove a previous CONFIRMED state |
+| Participant and limits | At least one consenting person outside the team, unfamiliar with the app, with basic web skills. Use anonymous P1; note proxy status and experience. One friend is not a representative sample of all students |
+| Help and timing | Give goals rather than click instructions. Record confusion, errors, approximate/measured duration, help and participant belief separately. Pointing out the navigation link counts as help. Facilitator/admin confirmation is an explicit separate role, not independent participant completion |
+
+Verified initialization/seed evidence from the original preparation remains in [c11-setup.txt](evidence/c11-setup.txt). It verifies the original five demo records, not the new method-specific queue and cancellation setup above. Check those preconditions before a repeat study. No new participant study is claimed by this revision.
+
+### Participant-only cards
+
+Give only the selected card, Web UI URL, ordinary on-screen guidance and relevant booking reference. Do not disclose private success criteria, API queries or hidden step-by-step solutions. Dates below refer to the session reference; replace with a future date before a repeat study.
+
+**A1 — Arrange and find your meeting request.** Your three-person group needs a room on 2 December, 09:00–11:00 local time. Find a suitable room and request it for Team meeting. Tell us what the result means and show where you can review your request. Room confirmation is handled by the facilitator acting as administrator.
+
+**A2 — Cancel an existing meeting.** Your separate A101 booking on 2 December, 14:00–15:00 local time is no longer needed. Cancel that booking and tell us when you believe it is complete. (Supply its existing booking reference.)
+
+**B — Practical probe.** Use the website to request a suitable room for a three-person Team meeting on 2 December, 09:00–11:00 local time. Show how you would find the request again and explain what you think its status means.
+
+**C1 — A room the group can rely on.** Review whether the outcome of arranging A101 for three people on 2 December, 09:00–11:00 local time gives the group enough certainty to plan its meeting. Explain any missing information.
+
+**C2 — A cancelled meeting.** Your existing A101 booking on 2 December, 14:00–15:00 local time is no longer needed. Review whether cancelling it gives you and another group the outcome you need. Explain any concerns.
+
+**D — A changing meeting plan.** You organize a meeting for three people on 2 December, 09:00–11:00 local time. Find a suitable room and submit a request with purpose Team meeting. Check the result and find your request again so you can review it. The facilitator handles the administrator's room-confirmation role. Later you learn that the meeting is cancelled; cancel your booking and explain what has changed.
+
+### A — Observed user tasks (private)
+
+Question: can an unfamiliar basic web user find/request a room, understand its status and navigate to their reservations, then independently cancel an existing booking?
+
+Run A1 and A2 separately, with up to 10 minutes each excluding administrator waiting time. A1 contains the C12-style search, submission and review steps. A2 retains the C11 requirement for an independent second task; it is deliberately not cancellation of the A1 record. The original C12 connected cancellation is described by the D-style workflow below and does not retrospectively become independent A2 execution.
+
+Before a repeat trial, fix the exact date, interval, capacity and purpose. A1 request-stage success requires a matching persisted record and finding it in My Reservations; waiting is a valid request outcome only if understood as not yet allocated. If final allocation is claimed, require a same-ID CONFIRMED readback after facilitator action and absence from availability for the target interval. A2 success requires the separately supplied confirmed ID becoming CANCELLED by user and the room becoming available, with no remaining overlapping booking. Classify assisted navigation separately from unassisted success; do not count facilitator confirmation as a participant action.
+
+Record actions, errors, help, time, participant words/belief and readback after each claim. Limit: two tasks and one proxy do not establish population usability, production security or approval-workflow usability.
+
+### B — Structured interview and use (private)
+
+Question: how do everyday booking expectations compare with request/queue/confirmation behavior and navigation in this website?
+
+Ask five neutral open questions before the probe:
+
+1. How would you normally arrange a room for your group?
+2. What would you need to know before telling the group that the room is secured?
+3. What would you expect if another group wanted the same room and time?
+4. How would you find or change a booking you made earlier?
+5. What would help you understand an unsuccessful booking attempt?
+
+Allow approximately 5 minutes for questions and 10 for the probe. Record exact words where available and explicitly label paraphrases. Ask the participant to explain their completion belief; compare it privately against the same-ID DRAFT/CONFIRMED response and availability. Classify expectations as aligned, mismatch or unclear, and record help. Feedback alone is not functional verification. Limit: one interview cannot establish general demand or reliability. The original C12 paraphrased comments do not establish execution of these five questions.
+
+### C — Scenario-based acceptance review (private)
+
+Question: do the booking and cancellation outcomes meet the proxy user's practical needs?
+
+| Scenario | Conditions fixed before repeat execution | Independent check |
+|---|---|---|
+| C1: secure A101 for the three-person Team meeting, 09:00–11:00 | Correct date, room, people, purpose and interval; same ID CONFIRMED after facilitator confirmation; no competing confirmed allocation. A queued DRAFT is not a secured room | Execute through Web UI; capture detail and matching availability response plus optional overlapping-row SQL check |
+| C2: cancel separately seeded A101 booking, 14:00–15:00 | Correct existing ID CANCELLED by user; room available for that interval; unrelated records unchanged | Inspect before/after detail and availability |
+
+Have the participant assess both scenarios and execute at least one (plan C1). Ask “Would this outcome meet your group's need?”, “What essential condition is missing?” and “Which assumption is unclear?” Record objections separately from state checks. Acceptance for the tested scope needs the stated conditions and no unresolved essential objection; unexecuted cases remain NOT RUN. Limit: a proxy's feedback is not formal customer acceptance and does not cover every concurrency case.
+
+### D — Short realistic pilot (private)
+
+Question: can a nontechnical user complete a connected search → request → review → cancel workflow, with the administrator's confirmation role made explicit?
+
+This is the closest prepared workflow to the four connected steps reported in C12. For a repeat session use the D card, approximately 20–25 minutes, ordinary Web UI guidance and the shared safe setup. Reveal the cancellation event only after the request/review stage; do not coach where to click. Record any queue intervention and administrator action separately. This revision does not assert that D was selected or that its debrief was performed before the original session.
+
+| Checkpoint | Observe | Private check |
+|---|---|---|
+| Search | Date/time and numeric-filter use, confusion, errors | Actual query interval and capacity; matching room result |
+| Request | Purpose entry, queue choice and interpretation of notice | ID, fields and DRAFT/queue status; if allocation claimed, same-ID CONFIRMED after admin action |
+| Review | Can the participant find My Reservations and identify their record? | Displayed ID matches API readback; note whether link-position help was needed |
+| Cancel | Decision, confirmation dialog and interpretation | Same ID CANCELLED by user; if previously confirmed, verify availability returned for the identical interval |
+
+Success for the limited workflow requires matching stored data and understood outcomes at each checkpoint. Keep assisted completion separate and report incorrect intervals as a task mismatch, not a pass. Debrief: “Where did you have to guess?” and “What would make this easier to use?” Limit: a short simulation cannot establish long-term reliability, production capacity or usability for all users.
+
+### Blank record for a repeat session
+
+These are unexecuted revised protocols. The reported original session remains in C12; do not copy its observations into a new session.
+
+| Method/task | Date/version/participant | Action, error and help | Measured or estimated time | Participant belief / feedback | ID, fields, state and availability evidence | Result |
+|---|---|---|---|---|---|---|
+| A1 | | | | | | NOT RUN |
+| A2 (independent) | | | | | | NOT RUN |
+| B interview/probe | | | | | | NOT RUN |
+| C1 | | | | | | NOT RUN |
+| C2 | | | | | | NOT RUN |
+| D search/request/review/cancel | | | | | | NOT RUN |
+
+Before any repeat: record the chosen protocol and changes, source identity, actual future date, setup IDs and initial state; obtain participant agreement and keep internal readback instructions private. This revision does not resolve the different intervals/IDs in the historical C12 evidence.
+
+
+<a id="c12-validation-execution"></a>
+
+## C12 — Validation execution record
+
+**Status: SESSION REPORTED AND FINAL CANCELLATION SUPPORTED BY API READBACK.** The facilitator confirms reservation #9 was used by P1 during the 09:00–09:25 session. The supplied API response independently reads the final product state, but was provided by the facilitator, not fetched directly by the authoring agent. Additional screenshots show an A101 confirmation and availability before/after reported cancellation; their booking ID is not shown and their interval differs from #9, so they are recorded separately below. Initial example `BK-104` and conflicting A204/P101 details are superseded by the A101 record below.
+
+### 1. Method and question
+
+Observed Web UI workflow, closest to **A (observed tasks), adapted into four connected tasks**: find, request, inspect and cancel a reservation. Question: can a nontechnical person use the web interface to request a room, find the resulting reservation and cancel it, and where is help needed?
+
+The [current C11 plan](#c11-validation-plan) is the single maintained plan and now describes Web UI use by a nontechnical participant. It was aligned with the reported workflow after this session; no evidence was supplied that the revised protocol and criteria were recorded before execution. The session used four connected steps, including cancellation of the newly created request, whereas method A in the current plan retains a separate independent cancellation task. The connected workflow is closest to the current D card, but this does not retrospectively establish that D was selected or its debrief performed. Independent A2 performance after A1 failure was not evaluated.
+
+### 2. Execution context
+
+| Item | Reported session information |
+|---|---|
+| Date/time | 1 December 2026, approximately 09:00–09:25 Europe/Prague (08:00–08:25 UTC), about 25 minutes |
+| Participant | P1, outside the project team, unfamiliar with the application and agreed to participate |
+| Experience and role | No IT, API or Swagger experience; familiar with basic web use, news, social networks and online ticket/shopping workflows. Proxy for a person arranging a study room, not a representative sample of all students |
+| Interface | Web UI at `http://127.0.0.1:5001/index.html` |
+| Tested source | Branch `main`, commit `99911d133c05ddaaea8ff6b9e2e71bd18ef3fc5b`, with local uncommitted changes. No exact session-time working-tree manifest was supplied; the commit alone does not identify all tested files |
+| Database / actual booking | Reported database `study_room_c12`; reservation #9, room_id 1 / A101, 2 December 2026, 09:00–10:00 Europe/Prague (08:00–09:00 UTC), 3 people, purpose `Team meeting`, as supplied in API readback. The facilitator corrected the purpose to `Team meeting`; it matches the record. The original task account specified 09:00–11:00, whereas #9 stores 09:00–10:00 |
+| Roles and help | P1 used the ordinary website. The facilitator performed Confirm after queue acceptance and pointed out the position of the View my reservations link |
+| Provenance | Facilitator account supplied after the session; participant feedback below is paraphrased, not verbatim quotations. Task durations are approximate. Later screenshot and API readback supplied on 1 December; exact API retrieval time was not recorded. No session-time state-transition log or direct SQL export supplied |
+
+### 3. Task observations
+
+The expected outcomes below describe the reported task goals; prior recording of these criteria has not been established.
+
+| Task / intended outcome | Reported observations | Approximate duration / assistance | Reported outcome and evidence limit |
+|---|---|---|---|
+| T1: find an available room for 3 people on 2 December, 09:00–11:00 local | P1 saw the room list but hesitated at date/time filters. Attempted text in the capacity field, removed the text and successfully filtered. Final intended count was clarified as 3; the exact initially typed string is not established | About 1 minute; no help reported | Facilitator reports success. Search response was not captured; actual booking covers 09:00–10:00 only, so the original two-hour goal is not fully evidenced |
+| T2: submit a reservation request with purpose `Team meeting` | P1 selected A101, entered the purpose `Team meeting`, saw an existing-request/queue warning and accepted joining the queue. Facilitator subsequently performed Confirm | About 1 minute; Confirm performed by facilitator | Submission reported successful. Joining a queue creates a DRAFT and does not by itself secure a booking. A later screenshot shows an A101 confirmation for 09:00–11:00 without an ID; it cannot establish #9’s earlier state |
+| T3: reopen reservations and inspect the request | The View my reservations link was present but insufficiently noticeable; P1 spent time finding the reservation again | About 2 minutes; facilitator pointed to the link | Assisted completion reported. This is not unassisted navigation success |
+| T4: cancel the newly created reservation | P1 clicked Cancel, read the confirmation dialog and accepted without difficulty | About 45 seconds; no help reported | Cancellation supported by the later API readback of #9: CANCELLED / Cancelled by user. |
+
+The four estimated task times total about 4 minutes 45 seconds; the session lasted approximately 25 minutes. The remaining time has not been broken down and must not be presented as measured task execution.
+
+### 4. Participant feedback and findings
+
+All feedback is the facilitator's paraphrase of P1's comments.
+
+| Finding / feedback | Support | Decision |
+|---|---|---|
+| Booking flow felt familiar, similar to ticket or hotel booking | P1's reported opinion; request submission was reported successful | Retain room-list layout; do not generalize one participant's preference to all users |
+| Capacity field should clearly indicate numeric input or reject text | Reported initial input difficulty | Investigate with the actual browser. Existing inputs already use `type="number"`; the exact entered string and browser response were not captured, so this is not a verified missing-validation defect |
+| The reservation-list navigation should be larger and more visible | P1 needed the facilitator to point out the link; P1 requested stronger visual prominence | Implement a full-width styled action after successful submission, including queued submission |
+| Cancellation dialog was straightforward | Facilitator reports quick cancellation without help | Retain the confirmation dialog |
+
+### 5. Product-state readback and provenance
+
+- [Reservation #9 API JSON](evidence/c12-reservation-9.json): supplied by the facilitator from `GET http://127.0.0.1:5000/reservations/9` on 1 December 2026, after the session. Exact retrieval time and readback working-tree version were not recorded. Saved without changing the supplied fields.
+- [Cancelled reservation screenshot](evidence/c12-reservation-9-cancelled.png): original filename timestamps the capture at 09:52:38 on 1 December, after the reported 09:00–09:25 session. Shows #9 / A101, 3 people, 09:00–10:00 on 2 December, CANCELLED and Cancelled by user. The facilitator confirms this is the same booking used in the session, not a replacement trial.
+- API time `15:00–16:00+07:00` equals `08:00–09:00 UTC` and `09:00–10:00 Europe/Prague`. There is no timezone discrepancy with the screenshot.
+- `state=CANCELLED` and `cancellation_reason=Cancelled by user.` support the final user-cancellation outcome. `queue_status=NONE` and `queue_ahead=0` describe the cancelled record now, not its earlier queue state.
+
+#### Additional confirmation and availability screenshots
+
+The facilitator supplied the following images as confirmation and before/after user-cancellation evidence. The filename capture times are after the reported 09:00–09:25 session; they are retained as additional evidence, not silently assigned to the original session time.
+
+| Capture on 1 December 2026 | Visible result | Interpretation |
+|---|---|---|
+| [10:06:36 — confirmed booking](evidence/c12-a101-confirmed.png) | A101, 2 December, 09:00–11:00, purpose Team meeting, CONFIRMED; no reservation ID visible | Supports a confirmed A101 booking in the UI for this interval. Unlike #9, it ends at 11:00; identity correlation is not established |
+| [10:07:01 — before reported cancellation](evidence/c12-availability-before-cancel.png) | Search on 2 December, 09:00–12:00, 3 people; visible results contain C310, not A101 | Consistent with A101 being unavailable while the overlapping 09:00–11:00 booking is confirmed |
+| [10:07:24 — after reported cancellation](evidence/c12-availability-after-cancel.png) | Same search date/time/people; visible results include A101 and C310 | Supports A101 becoming available in the Web UI following the facilitator-reported user cancellation |
+
+These screenshots support the observed confirmation/availability workflow at the UI level. They do not contain a second API/DB readback linking the 09:00–11:00 booking to a specific ID. The earlier #9 API response remains evidence for cancellation of the separate 09:00–10:00 record. Do not combine the two intervals into an invented state history. The search interval 09:00–12:00 is broader than the confirmed booking, but overlaps it, so the availability behavior shown is consistent.
+
+The earlier creation screenshot showed a queued DRAFT. The schema has no full state-transition audit history, and #9's final JSON alone does not prove its earlier CONFIRMED state. The remaining limitation is correlation of the screenshots with an identified booking and session, rather than absence of any confirmation/availability evidence.
+
+### 6. Post-session change and conclusion
+
+Changed `src/frontend/js/create-reservation.js` to give the existing View my reservations link the existing primary button styling and full width. Added a 56px minimum height, 18px text at the default font size, a subtle shadow, spacing and visible keyboard-focus treatment in `src/frontend/css/style.css`. Versioned the Create page CSS and script URLs to request the updated assets instead of cached copies. The destination and queue behavior remain the same. This change followed the reported session and was not tested by P1 during that session.
+
+Technical verification: see [C12 UI regression output](evidence/c12-ui-tests.txt). These mocked DOM checks are regression evidence, not proof of improved discoverability or a repeat participant study. A repeat Web UI check with a participant is still needed to evaluate the improvement.
+
+Conclusion: the facilitator reports that the tested flow worked as intended: request a room, confirm it with facilitator/admin involvement, inspect the reservation and cancel it. The supplied screenshots support confirmation and the expected availability change in the Web UI, and the #9 API response supports a final user-cancellation state. P1 needed help locating View my reservations; making that action prominent is the selected immediate improvement. Retain the room-list layout and cancellation confirmation dialog. The numeric-input comment remains a usability observation for follow-up, not a confirmed functional defect.

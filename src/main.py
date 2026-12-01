@@ -1,14 +1,15 @@
 """FastAPI endpoints using the PostgreSQL persistence layer from main."""
 
 from contextlib import asynccontextmanager
-from datetime import timedelta
+from datetime import timedelta, datetime, timezone
+import logging
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import AwareDatetime
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from src.database import create_db_engine, create_session_factory
@@ -43,6 +44,14 @@ def get_db(request: Request):
     with request.app.state.session_factory() as db:
         try:
             yield db
+        except SQLAlchemyError as exc:
+            # Do not log SQL parameters, connection URLs, or user payloads.
+            logging.getLogger("uvicorn.error").error(
+                "database_failure time=%s component=get_db method=%s error=%s outcome=request_failed",
+                datetime.now(timezone.utc).isoformat(), request.method, type(exc).__name__,
+            )
+            db.rollback()
+            raise HTTPException(500, "Database operation failed") from None
         except Exception:
             db.rollback()
             raise

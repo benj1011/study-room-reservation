@@ -1,0 +1,14 @@
+Application tables are ready (existing tables are not migrated).
+Demo data is ready.
+Current frontend user: Demo Student (id=1)
+Demo reservation date (UTC): 2026-12-02
+Rooms: A101, B203, C310
+ id | name |       start_time       |        end_time        |   state   
+----+------+------------------------+------------------------+-----------
+  1 | A101 | 2026-12-02 10:00:00+01 | 2026-12-02 11:00:00+01 | DRAFT
+  2 | A101 | 2026-12-02 12:00:00+01 | 2026-12-02 13:00:00+01 | CONFIRMED
+  3 | B203 | 2026-12-02 14:00:00+01 | 2026-12-02 15:00:00+01 | CANCELLED
+  4 | B203 | 2026-12-02 10:00:00+01 | 2026-12-02 12:00:00+01 | CONFIRMED
+  5 | C310 | 2026-12-02 16:00:00+01 | 2026-12-02 17:00:00+01 | DRAFT
+(5 rows)
+

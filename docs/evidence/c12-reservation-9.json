@@ -1,0 +1,19 @@
+{
+  "user_id": 1,
+  "room_id": 1,
+  "start_time": "2026-12-02T15:00:00+07:00",
+  "end_time": "2026-12-02T16:00:00+07:00",
+  "number_of_people": 3,
+  "purpose": "Team meeting",
+  "id": 9,
+  "state": "CANCELLED",
+  "room_name": "A101",
+  "approval_decision": "NOT_REQUIRED",
+  "approval_status": "NOT_REQUIRED",
+  "approval_deadline": null,
+  "decided_by": null,
+  "decided_at": null,
+  "cancellation_reason": "Cancelled by user.",
+  "queue_status": "NONE",
+  "queue_ahead": 0
+}

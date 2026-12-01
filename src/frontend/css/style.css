@@ -252,6 +252,22 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .btn-confirm:hover { background: #275b55; }
 
+.reservation-next-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 16px 24px;
+  margin-bottom: 24px;
+  font-size: 1.125rem;
+  box-shadow: 0 3px 0 #1b433e;
+}
+
+.reservation-next-action:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
 .actions-row {
   display: flex;
   gap: 10px;

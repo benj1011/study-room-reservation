@@ -1638,6 +1638,7 @@ changing either. The selected design retains the existing function-based owners.
 
 ## v0.3 — Queue design delta
 
+
 This design realizes [the approved queue rules](intent-and-change.md#v03-queue).
 The preceding C03/C05 artifacts remain historical. ADR-01's per-Room transaction
 boundary is retained and extended to Create. Only Confirm/Cancel assign existing

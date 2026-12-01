@@ -64,6 +64,7 @@ document.getElementById("reservation-form").addEventListener("submit", async (ev
     submitBtn.textContent = "Submitted ✓";
     const link = document.createElement("a");
     link.href = "my-reservations.html";
+    link.className = "btn btn-confirm btn-block reservation-next-action";
     link.textContent = "View my reservations →";
     document.getElementById("banner-slot").appendChild(link);
 
